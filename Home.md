@@ -270,6 +270,14 @@ The GraphQL API is defined by a set of type definitions; you can see these types
 
 In the following sections we will discuss how the _GraphQL_ API elements are defined through c# declarations and code. All of the c# types defining the GraphQL types are in [this folder](https://github.com/rivantsov/starwars/tree/master/StarWars.Api/Types).
 
+Before we can start coding the API classes in our GraphQL API project, we need to add a reference to _NGraphQL_ nuget package. Once it's done, we need to add a reference to the namespace:
+
+```c#
+using NGraphQL.CodeFirst;
+```  
+
+Most of the types you need to define the API model are in this namespace.
+
 #### Enums 
 GraphQL enums can be represented directly by c# enums. You can make new enums, or you can directly use the enums from the applicaiton layer - that's what we gonna do in our API. We will use _Episode_, _LengthUnit_, _Emojis_ defined in the app and register them directly with the API definition. 
 
@@ -320,7 +328,7 @@ So if these classes are never instantiated, we could make them abstract, right? 
 
 Going back to the _GetLength_ method. If it has no real body, how is it invoked then? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name - there is a resolver method _GetLength_ in one of the resolver classes. You can specify the resolver method name explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends field/method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) for an example. 
 
-#### Input, Interface and Union types
+#### Input types
 GraphQL defines a separate _Input_ type kind for data objects that are sent to the API as input. These types are very similar to Object types, with a few restrictions: input types cannot have fields with parameters, and they cannot use Object types as field types. 
 
 We have one input type in our API - _ReviewInput_; it is used in mutation method to submit a new review for a movie.
@@ -341,7 +349,7 @@ We have one input type in our API - _ReviewInput_; it is used in mutation method
   }
 ```
 
-The only difference with the Object type class is the attribute \[InputType\]. Notice the \[Null\] attribute on _Commentary_ field - this will result in nullable string type in GraphQL model (without !), while other fiels are non-nullable:
+The only difference with the Object type class is the attribute \[InputType\]. Notice the \[Null\] attribute on _Commentary_ field - this will result in a nullable string type in GraphQL model (without !), while other fields are non-nullable:
  
 ```graphql
 "The input object sent when someone is creating a new review"
@@ -356,28 +364,69 @@ input ReviewInput {
 }
 ```
 
+#### Interface types
+
+GraphQL defines the concept of an interface type, which is very similar to interfaces in c# and other languages. We would like to define the _Character_ interface, which will declare some common data between _Human_ and _Droid_ types. We do not have this interface in our application, but we can declare it in our API: 
+
+```c#
+  /// <summary>A character from the Star Wars universe </summary>
+  public interface ICharacter_ {
+
+    /// <summary>The ID of the character </summary>
+    [Scalar("ID")]
+    string Id { get; set; }
+
+    /// <summary>The name of the character </summary>
+    string Name { get; set; }
+
+    /// <summary>The friends of the character, or an empty list if they have none </summary>
+    IList<ICharacter_> Friends { get; }
+
+    /// <summary>The movies this character appears in </summary>
+    IList<Episode> AppearsIn { get; }
+  }
+```
+We do not need any 'kind' attribute on interface definition, _NGraphQL_ will recognize it as GraphQL interface when we register it. The interface name will be _Character_ - the engine will strip off the initial 'I' and the ending undescore, to follow the GraphQL conventions. Now we can use the interface in Object type classes declarations: 
+
+```c#
+  [ObjectType]
+  public class Human_ : ICharacter_ { // ...
+```
+ 
+The engine will list this interface in the 'implements' clause of the type declaration in the schema document. Once we declare an interface, we can use it as field type in object types.  
  
 
+#### Union types
+The GraphQL concept of the _Union_ type is a bit foreign to c#, there is no direct match in .NET type system. _NGraphQL_ uses a predefined base generic type _Union_ to let you define unions like this: 
+
+```c#
+  public class SearchResult_ : Union<Human_, Droid_, Starship_> { }
+```
+
+There are overloads of _Union_ base type with up to 8 generic arguments. That's all you need to define a union. 
 
 
 ### Defining Query, Mutation and Schema types
 
+
+
 ### Resolvers
 
-### Batching (Data Loader pattern)
+### API Module - Registration and Mappings
 
-### API Module - registration and mappings
-
+### API Definition - StarWarsApi class
 
 ### GraphQL Server
 
 ### GraphQL Http Server
 
-### Graphiql UI 
+### Playing with Graphiql UI 
 
 ### Introspection
 
 ### Parallel Execution
+
+### Batching (Data Loader pattern)
 
 ### Diagnostics 
 
