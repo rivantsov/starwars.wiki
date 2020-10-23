@@ -308,7 +308,11 @@ These are the main data container types, they are used to return complex data in
   }
 ```
 
-First thing to notice - we see a lot of Xml comments - these will appear as descriptions in the GraphQL schema document. The class is decorated with the \[ObjectType\] attribute - this is to distinguish it from input type classes discussed later. The class name ends with underscore (_) character - to avoid collision with the _Starship_ class defined in the application. This character will be automatically stripped by _NGraphQL_ engine. You can use the same name, this class is in a different namespace than application's _Starship_ class, but we prefer and recommend this approach with extra underscore for GraphQL types, to avoid occasional name collisions and confusion. We follow this convention for all types in our API.
+First thing to notice - we see a lot of Xml comments - these will appear as descriptions in the GraphQL schema document. 
+
+> Make sure you __enable generation of XML documentation file in project properties__ if you want _NGraphQL_ to find Xml comments and copy them into GraphQL descriptions. 
+
+The class is decorated with the \[ObjectType\] attribute - this is to distinguish it from input type classes discussed later. The class name ends with underscore (_) character - to avoid collision with the _Starship_ class defined in the application. This character will be automatically stripped by _NGraphQL_ engine. You can use the same name, this class is in a different namespace than application's _Starship_ class, but we prefer and recommend this approach with extra underscore for GraphQL types, to avoid occasional name collisions and confusion. We follow this convention for all types in our API.
 
 As for the names of the fields/properties, these will be automatically converted to camelCase. You can explicitly specify the name of any type, field or argument using GraphQLName attribute - like for _GetLength_ method above. 
 
@@ -326,7 +330,26 @@ Their role is to only describe the GraphQL type, outline its 'shape'. Your code 
 
 So if these classes are never instantiated, we could make them abstract, right? There is one limiting case preventing us from declaring the class abstract. Later, we will need to define the mapping of this type to the application's _Starship_ type. These mappings use LINQ expressions with a _new_ operator, and this would cause compiler error if the class is abstract. So we have to use non-abstract classes, and use return-default bodies in all methods; these bodies will never be actually executed. 
 
-Going back to the _GetLength_ method. If it has no real body, how is it invoked then? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name - there is a resolver method _GetLength_ in one of the resolver classes. You can specify the resolver method name explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends field/method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) for an example. 
+Let's go back to the _GetLength_ method. If it has no real body, how is it invoked then? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name - there is a resolver method _GetLength_ in one of the resolver classes. You can specify the method name explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends field/method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) for an example. 
+
+#### List types
+GraphQL specification defines lists as a separate type kind. The API may have lists of anything - scalars or other types. To define a list-type field (or argument/parameter) in c# mirror class, you just use an array or _IList<>_ of the desired type - it will be matched to a List GraphQL type.
+So c# member declaration 
+
+```c#
+    IList<ICharacter_> Friends { get; }  // c#
+```
+will produce the following field in GraphQL schema: 
+
+```graphql
+  friends: [Character!]!
+```
+Notice that '!' inside the brackets, designating that list elements are not null. GraphQL allows lists that contain nulls; to explicitly express this in c#, you can use the \[WithNulls\] attribute. 
+
+You can define higher rank lists (lists of lists) in a similar manner, but we recommend using c# arrays for this: 
+```c#
+    [Null] public float[][] Coordinates;
+```
 
 #### Input types
 GraphQL defines a separate _Input_ type kind for data objects that are sent to the API as input. These types are very similar to Object types, with a few restrictions: input types cannot have fields with parameters, and they cannot use Object types as field types. 
@@ -386,7 +409,7 @@ GraphQL defines the concept of an interface type, which is very similar to inter
     IList<Episode> AppearsIn { get; }
   }
 ```
-We do not need any 'kind' attribute on interface definition, _NGraphQL_ will recognize it as GraphQL interface when we register it. The interface name will be _Character_ - the engine will strip off the initial 'I' and the ending undescore, to follow the GraphQL conventions. Now we can use the interface in Object type classes declarations: 
+We do not need any 'kind' attribute on interface definition unlike object or input types; _NGraphQL_ will recognize it as a GraphQL interface when we register it. The interface name will be _Character_ - the engine will strip off the initial 'I' and the ending undescore, to follow the GraphQL conventions. Now we can use the interface in Object type classes declarations: 
 
 ```c#
   [ObjectType]
@@ -403,12 +426,59 @@ The GraphQL concept of the _Union_ type is a bit foreign to c#, there is no dire
   public class SearchResult_ : Union<Human_, Droid_, Starship_> { }
 ```
 
-There are overloads of _Union_ base type with up to 8 generic arguments. That's all you need to define a union. 
+There are overloads of _Union_ base type with up to 8 generic arguments.  
 
 
 ### Defining Query, Mutation and Schema types
+Now, having defined add data 'container' types, we are ready to define the special top-level GraphQL types: Query, Mutation, Schema. 
 
+> GraphQL specification also defines _Subscriptions_ type - for bi-directional communications. _NGraphQL_ supports this concept, but does not provide (yet) the implementation of the bi-directional API. 
 
+The _Query_ and _Mutation_ types are reserved for defining the operations - the top-level API methods that provide the actual access points. The _Query_ lists read operations, while _Mutation_ contains update actions. 
+
+> Note that it's not required that these top-level types have these names - it is just a convention; their role is identified by the designation of the _query_ and _mutation_ fields in the _Schema_ type. 
+
+With _NGraphQL_ we define query and mutation types as c# interfaces marked with corresponding attributes: 
+
+```c#
+  [Query]
+  interface IStarWarsQuery {
+
+    [Resolver("GetEpisodes")]
+    Episode Episodes { get; }
+
+    [Resolver("GetStarships")]
+    IList<Starship_> Starships { get; }
+
+    [GraphQLName("starship")]
+    Starship_ GetStarship([Scalar("ID")] string id);
+
+    [GraphQLName("characters")]
+    IList<ICharacter_> GetCharacters(Episode episode);
+
+    [GraphQLName("character")]
+    ICharacter_ GetCharacter([Scalar("ID")] string id);
+
+    [GraphQLName("reviews")]
+    IList<Review_> GetReviews(Episode episode);
+
+    [Resolver(nameof(StarWarsResolvers.Search))]
+    IList<SearchResult_> Search(string text);
+  }
+
+  [Mutation]
+  public interface IStarWarsMutation {
+    Review_ CreateReview(Episode episode, ReviewInput_ reviewInput);
+  }
+```
+
+The names of the interfaces do not matter, they are used only as lists of members. All members (their derived fields) will appear in GraphQL schema in the _Query_ and _Mutation_ types. In fact, you can define and register multiple interfaces as queries (or mutations) - the engine will simply collect all member definitions from all of them. 
+
+The members are either properties or functions; for a GraphQL field without arguments you can use either, but for field with arguments the method is the only choice. The _GraphQLName attribute is optional, you have to use it only if the field name is different from the c# member name. 
+
+Most of the members have a \[Resolver(name)\] attribute; this is a designation of the method in the resolver class(es). The resolver method will provide the actual implementation of the field at runtime. We will discuss resolvers in the next section. Note that these interfaces have no actual implementations in c# - no classes that implement it. They are simply containers for metadata, and implementations are provided by the mapped resolvers - which in fact have a bit different signature. 
+
+The GraphQL top-level _Schema_ type is not defined directly in c# - its definition will be generated by the engine automatically, as it has a fixed structure (well, almost fixed). 
 
 ### Resolvers
 
