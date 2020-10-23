@@ -1,6 +1,6 @@
 **(under construction)**
 
-## StarWars Example - Step-by-step guide to NGraphQL
+## Star Wars Sample API - Step-by-step guide to NGraphQL
   *A step-by-step guide to building a GraphQL API in .NET with [NGraphQL](https://github.com/rivantsov/ngraphql)*
   
 ### Welcome to GraphQL on .NET
@@ -152,7 +152,7 @@ input ReviewInput {
   stars: Int!
 
   "Comment about the movie; optional"
-  commentary: String!
+  commentary: String
   emojis: [Emojis!]!
 }
 
@@ -266,7 +266,7 @@ We see three Enum types, an interface, one input type _ReviewInput_ (will be use
 At the end we see special _GraphQL_ types: _Query_, _Mutation_ and _Schema_. The _Query_ type defines all top-level read operations for the API. We can get startships, characters (humans and droids) - either all or single by Id. We can get reviews for an episode, episode list. Finally, there is a _search_ method - it returns humans, droids and starships with names matching the search test. The return type is a union list, and the union type _SearchResult_ is defined in the document as well.
   
 ### GraphQL API - data model
-The GraphQL API is defined by a set of _types_ definitions; you can see these types in the schema document printout. With _NGraphQL_ you define these types using .NET classes and interfaces that closely match what you see in the GraphQL schema (no lengthy expression chains to define a single field like in other .NET GraphQL solutions!). 
+The GraphQL API is defined by a set of type definitions; you can see these types in the API Schema document. With _NGraphQL_ you define these types using .NET classes and interfaces that closely match what you see in the GraphQL schema (no lengthy expression chains to define a single field like in other .NET GraphQL solutions!). 
 
 In the following sections we will discuss how the _GraphQL_ API elements are defined through c# declarations and code. All of the c# types defining the GraphQL types are in [this folder](https://github.com/rivantsov/starwars/tree/master/StarWars.Api/Types).
 
@@ -310,19 +310,77 @@ GraphQL schema is explicit about nullability of fields. _NGraphQL_ assumes that 
 
 Finally let's look at _GetLength_ method. GraphQL allows Object type fields to have arguments; these kind of members are known as functions/methods in c#. All the elements of c# method will be translated to the field definition in GraphQL type, including argument type and default value. The body of the method should always be 'return default;' - this is an abstract declaration. You may ask - why not declare the method and class as abstract, and have no body. We actually cannot do this, due to some internal mechanics. 
 
-One important thing about object type classes like *Starship_* above is that the **object classes are never instantiated**. Their role is to only describe the GraphQL type, outline its 'shape'. Your code or NGraphQL engine will never create an object of this type. The object types in GraphQL are used only as return values in API responses - but they are never returned as a whole object, but only as a subset of key-value pairs as specified in selection subset in the query. 
+One important thing to remember about object type classes like *Starship_* above is that 
+
+    **Object Type classes are never instantiated**. 
+    
+Their role is to only describe the GraphQL type, outline its 'shape'. Your code or NGraphQL engine will never create an object of this type. The object types in GraphQL are used only as return values in API responses - but they are never returned as a whole object, only as a subset of key-value pairs as specified in the selection subset in the query. 
 
 So if these classes are never instantiated, we could make them abstract, right? There is one limiting case preventing us from declaring the class abstract. Later, we will need to define the mapping of this type to the application's _Starship_ type. These mappings use LINQ expressions with a _new_ operator, and this would cause compiler error if the class is abstract. So we have to use non-abstract classes, and use return-default bodies in all methods; these bodies will never be actually executed. 
 
-Going back to the _GetLength_ method. If it has no real body, how it is invoked? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name, but you can specify the resolver explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) for an example. 
+Going back to the _GetLength_ method. If it has no real body, how is it invoked then? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name - there is a resolver method _GetLength_ in one of the resolver classes. You can specify the resolver method name explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends field/method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) for an example. 
 
 #### Input, Interface and Union types
+GraphQL defines a separate _Input_ type kind for data objects that are sent to the API as input. These types are very similar to Object types, with a few restrictions: input types cannot have fields with parameters, and they cannot use Object types as field types. 
+
+We have one input type in our API - _ReviewInput_; it is used in mutation method to submit a new review for a movie.
+
+```c#
+  /// <summary>The input object sent when someone is creating a new review </summary>
+  [InputType, GraphQLName("ReviewInput")] //example of explicit name assignment
+  public class ReviewInput_ {
+
+    /// <summary>0-5 stars </summary>
+    public int Stars;
+
+    /// <summary>Comment about the movie, optional </summary>
+    [Null]
+    public string Commentary;
+
+    public Emojis Emojis; 
+  }
+```
+
+The only difference with the Object type class is the attribute \[InputType\]. Notice the \[Null\] attribute on _Commentary_ field - this will result in nullable string type in GraphQL model (without !), while other fiels are non-nullable:
+ 
+```graphql
+"The input object sent when someone is creating a new review"
+input ReviewInput {
+
+  "0-5 stars"
+  stars: Int!
+
+  "Comment about the movie, optional"
+  commentary: String
+  emojis: [Emojis!]!
+}
+```
+
+ 
 
 
 
 ### Defining Query, Mutation and Schema types
 
+### Resolvers
+
+### Batching (Data Loader pattern)
+
 ### API Module - registration and mappings
+
+
+### GraphQL Server
+
+### GraphQL Http Server
+
+### Graphiql UI 
+
+### Introspection
+
+### Parallel Execution
+
+### Diagnostics 
+
 
 (to be completed)
 
