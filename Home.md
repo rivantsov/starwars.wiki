@@ -326,7 +326,7 @@ One important thing to remember about object type classes like *Starship_* above
 
 >  __Object Type classes are never instantiated__ 
     
-Their role is to only describe the GraphQL type, outline its 'shape'. Your code or NGraphQL engine will never create an object of this type. The object types in GraphQL are used only as return values in API responses - but they are never returned as a whole object, only as a subset of key-value pairs as specified in the selection subset in the query. 
+Their only role is to describe the GraphQL type, outline its 'shape'. Your code or NGraphQL engine will never create an object of this type. The object types in GraphQL are used only as return values in API responses - but they are never returned as a whole object, only as a subset of key-value pairs as specified in the selection subset in the query. 
 
 So if these classes are never instantiated, we could make them abstract, right? There is one limiting case preventing us from declaring the class abstract. Later, we will need to define the mapping of this type to the application's _Starship_ type. These mappings use LINQ expressions with a _new_ operator, and this would cause compiler error if the class is abstract. So we have to use non-abstract classes, and use return-default bodies in all methods; these bodies will never be actually executed. 
 
