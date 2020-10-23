@@ -494,13 +494,13 @@ The resolver classes define the methods that implement the API logic for non-tri
 
 > **Not all fields need resolvers** - simple fields can be mapped directly to the properties of the corresponding entities (application types). We will see how this mapping is defined in the next section when we discuss API modules. In this case the engine copies (transfers, with necessary conversions) the value from the application object to the output stream. 
  
-You can define and register multiple resolver classes. The resolver class instances are created per-request and their lifetime is limited to a single request. Resolver instances are never shared between requests. The execution engine might create more than one instance of the same resolver class when necessary - this happens when we execute a query with multiple operations. Following the GraphQL rules, the top-level query operations are executed in parallel, all at once. To provide proper isolation (and thread safety), the engine creates multiple instances of the resolver classes, event if it is the same class.
+You can define and register **multiple resolver classes**. The resolver class instances are created per-request and their lifetime is limited to a single request. Resolver instances are never shared between requests. The execution engine might create more than one instance of the same resolver class when necessary - this happens when we execute a query with multiple operations. Following the GraphQL rules, the top-level query operations are executed in parallel, all at once. To provide proper isolation (and thread safety), the engine creates multiple instances of the resolver classes, even if it is the same class.
 
-However, the resolver instance might be reused, when the engine executes the methods within one query operation. Another case is mutation - mutation operations are executed sequentially, so if the resolver methods reside in the same class, the same instance will be reused. 
+However, the **resolver instance might be reused**, when the engine executes the methods within one query operation. Another case is mutation - mutation operations are executed sequentially, so if the resolver methods reside in the same class, the same instance will be reused. 
 
 The resolver class has just one restriction - it must have a **default parameterless constructor**. The engine uses it to create an instance. Other than that, it is regular c# class, with methods which are resolvers for fields/operations in the API model. 
 
-You can implement initialization/completion logic if your resolver class implements _IResolverClass_ interface. Its _BeginRequest(IRequestContext)_ method is called right after the instance is created. The context parameter provides access to the request and to the global application instance (our StarWars application).   
+You can implement the **initialization/completion logic** if you implement the _IResolverClass_ interface. Its _BeginRequest(IRequestContext)_ method is called right after the instance is created. The context parameter provides access to the request and to the global application instance (our StarWars application).   
 
 
 ### API Module - Registration and Mappings
