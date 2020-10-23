@@ -15,7 +15,7 @@ Use these documents to check on particular GraphQL aspects that we will be talki
 
 _NGraphQL_ is not the first implementation of GraphQL for .NET, there are others - see the links at the bottom of [NGrapQL home page](https://github.com/rivantsov/ngraphql). The ultimate goal of this sample project and this guide is show you that _NGraphQL_ is a real thing, **it can be used to build large APIs for complex real-world applications**. It provides a real .NET-style development path - everything is strongly-typed, managed, properly contained within clearly identified scopes (not registered in world-big containers). It provides excellent performance, implements all extended features of the specification (introspection, directives, parallel execution, etc). 
 
-**We will not explain why existing solutions did not seem good enough, and the reasons we decided to build _NGraphQL_ - see it for yourself.**   
+**We would abstain from criticizing other solutions - explore all, compare, decide for yourself. Our goal here is show that _NGraphQL_  is an excellent platform for building GraphQL APIs in .NET. **   
 
 ### Step 0 - the application
 Before we start with GraphQL API, we need to have an application. That's not a problem in real world cases, as application usually already exists and is doing someting useful - and the task is build an API that exposes it to the users and external API clients. NGraphQL is an app-first library - you build an API on top of the existing app. 
