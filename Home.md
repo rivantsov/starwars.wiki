@@ -1,4 +1,4 @@
-(in progress)
+**(under construction)**
 
 ## StarWars Example - Step-by-step guide to NGraphQL
   *A step-by-step guide to building a GraphQL API in .NET with [NGraphQL](https://github.com/rivantsov/ngraphql)*
@@ -263,26 +263,57 @@ Let's briefly discuss what is in the document above. It starts with listing of S
 
 We see three Enum types, an interface, one input type _ReviewInput_ (will be used to submit new review), followed by GraphQL object types: _Human_, _Droid_, _Starship_, _Review_. These object types represent our application's data classes. 
 
-At the end we see special _GraphQL_ types: _Query_, _Mutation_ and _Schema_. The _Query_ type defines all top-level read operations for the API. We can get startships, characters (humans and droids) - either all or single by Id. We can get reviews for an episode, episode list. Finally, there is a _search_ method - it returns humans, droids and starships with names matching the search test. The return type is a union list, and the union type _SearchResult_ is defined in the document as well.      
-
+At the end we see special _GraphQL_ types: _Query_, _Mutation_ and _Schema_. The _Query_ type defines all top-level read operations for the API. We can get startships, characters (humans and droids) - either all or single by Id. We can get reviews for an episode, episode list. Finally, there is a _search_ method - it returns humans, droids and starships with names matching the search test. The return type is a union list, and the union type _SearchResult_ is defined in the document as well.
   
 ### GraphQL API - data model
 The GraphQL API is defined by a set of _types_ definitions; you can see these types in the schema document printout. With _NGraphQL_ you define these types using .NET classes and interfaces that closely match what you see in the GraphQL schema (no lengthy expression chains to define a single field like in other .NET GraphQL solutions!). 
 
-In the following sections we will review different _kinds_ of GraphQL types and how we will use them in the API we build: 
+In the following sections we will discuss how the _GraphQL_ API elements are defined through c# declarations and code. All of the c# API object definitions are in [this folder](https://github.com/rivantsov/starwars/tree/master/StarWars.Api/Types).
 
 #### Enums 
-GraphQL enums are represented directly by c# enums. You can make new enums, or you can directly use the enums from the applicaiton layer - that's what we gonna do in our Star Wars API. We will use _Episode_, _LengthUnit_, _Emojis_ defined in the app and register them directly with the API definition. 
+GraphQL enums can be represented directly by c# enums. You can make new enums, or you can directly use the enums from the applicaiton layer - that's what we gonna do in our API. We will use _Episode_, _LengthUnit_, _Emojis_ defined in the app and register them directly with the API definition. 
 
 GraphQL enums (in schema and queries) look quite differently from c# enums. The values are ALL_CAPS style; in the output JSON data, enum values are represented as quoted string constants. Luckily, _NGraphQL_ handles the conversion automatically. For the _Episode.NewHope_ c# value will be translated to/from "NEW_HOPE" constant. The other nice feature is Xml comments handling - they will be automatically attached as descriptions to the GraphQL enum definition.
 
 There is an important case with GraphQL enums - multi-valued fields, these are often used in samples and documentation. They are defined as arrays of enums. The direct equivalent of this concept is c# _Flags_ enums, decorated with _FlagsAttribute_ with each value explicitly assigned a single-bit integer constant. The _NGraphQL_ engine helps here as well - all c# enums marked as Flags are automatically translated to enum arrays in field and argument definitions. 
 
 #### Object types
-These are the main data container types, they are used to return complex data in response from the server. 
+These are the main data container types, they are used to return complex data in response from the server. We have _Human_, _Droid_, _Starship_, _Review_ data types in out app. To expose them as GraphQL types, we need to define c# classes with similar names and properties. Here is how we define a class for a _Sharship_ app type: 
 
+```c#
+  /// <summary>A starship. </summary>
+  [ObjectType]
+  public class Starship_ {
+    /// <summary>The ID of the starship </summary>
+    [Scalar("ID")]
+    public string Id { get; set; }
+
+    /// <summary>The name of the starship </summary>
+    public string Name { get; set; }
+
+    /// <summary>Length of the starship, along the longest axis </summary>
+    [GraphQLName("length")]
+    public float? GetLength(LengthUnit unit = LengthUnit.Meter) { return default; }
+
+    /// <summary> </summary>
+    [Null] public float[][] Coordinates;
+  }
+```
+
+First thing to notice - we see a lot of Xml comments - these will appear as descriptions in the GraphQL schema document. The class is decorated with the \[ObjectType\] attribute - this is needed to distinguish the class from input type classes discussed later. The class name ends with underscore (_) character - this is to distinguish it from the _Starship_ class defined in the application. This character will be automatically stripped by _NGraphQL_ engine. You can use the same name, this class is in a different namespace than application's _Starship_ class, but we prefer and recommend this arrangement with extra underscore, to avoid occasional name collisions and confusion. 
+
+As for the names of the fields/properties, these will be automatically converted to camelCase. You can explicitly specify the name of any type, field or argument using GraphQLName attribute - like for _GetLength_ method above. 
+
+Next is the _Id_ property. The _Scalar_ attribute designates specific scalar type. In general, _NGraphQL_ engine maps primitive types to scalars automatically, choosing best match. But in case of the _Id_ property, the default mapping would be to String scalar type. But what we need it to map it to a special string-like scalar defined by the [_Relay_](https://relay.dev/docs/en/introduction-to-relay) library. _ID_ is simply a string that is used as a key and therefore has a promise of uniqueness between objects. Using the Scalar attribute we can target a specific scalar among defined by the system.  
+ 
+GraphQL schema is explicit about nullability of fields. _NGraphQL_ assumes that value types and strings are non-nullable by default, unless you add a \[Null\] attribute, like in _Coordinates_ field. Nullable value types like _float?_ (return type of _GetLength_) are mapped to Nullable GraphQL types, you do not need to add _Null_ attribute here.
+
+Finally let's look at _GetLength_ method. GraphQL allows Object type fields to have arguments; these kind of members are known as functions/methods in c#. All the elements of c# method will be translated to the field definition in GraphQL type, including argument type and default value. The body of the method should always be 'return default;' - this is an abstract declaration. You may ask - why not declare the method and class as abstract, and have no body. We actually cannot do this, due to some internal mechanics. 
+
+One important thing about object type classes like *Starship_* above is that the **object classes are never instantiated**. Their role is to only describe the GraphQL type, its 'shape'. Your code or NGraphQL engine will never create an object of this type. Sounds like abstract, right? But there is one limiting case preventing us from declaring the class abstract. Later, we will need to define the mapping of this type to the application's _Starship_ type. These mappings use LINQ expressions with a _new_ operator, and this would cause compiler error if the class is abstract. 
 
 #### Input, Interface and Union types
+
 
 
 ### Defining Query, Mutation and Schema types
