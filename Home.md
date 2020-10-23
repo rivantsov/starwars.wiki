@@ -312,7 +312,7 @@ Finally let's look at _GetLength_ method. GraphQL allows Object type fields to h
 
 One important thing to remember about object type classes like *Starship_* above is that 
 
-    **Object Type classes are never instantiated**. 
+>  __Object Type classes are never instantiated__ 
     
 Their role is to only describe the GraphQL type, outline its 'shape'. Your code or NGraphQL engine will never create an object of this type. The object types in GraphQL are used only as return values in API responses - but they are never returned as a whole object, only as a subset of key-value pairs as specified in the selection subset in the query. 
 
