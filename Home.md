@@ -5,9 +5,11 @@
   
 ## Welcome to GraphQL on .NET
 Welcome to the exciting world of GraphQL! In this guide we will be building a GraphQL API for a simple Star Wars application. Star Wars theme is widely used as a reference sample in guides and documentation. Most GraphQL implementations provide a sample Star Wars API. So does _NGraphQL_.
-_NGraphQL_ is a modern, high-performance framework for implementing GraphQL servers on .NET platform. Our goal with Star Wars sample application and this Guide is to demonstrate that it can be used to   
+_NGraphQL_ is a modern, high-performance framework for implementing GraphQL servers on .NET platform. 
 
-Use the following official documents to check on details of GraphQL:  
+This Guide provides detailed information and instructions on building a GraphQL API using a simple Star Wars application as an example. 
+
+Use the following links to check on specific features of GraphQL protocol:  
 
 [GraphQL Official Specification](https://spec.graphql.org/June2018/)
 
@@ -535,7 +537,7 @@ Here are the basic rules for return types of the resolvers, grouped by GraphQL f
 * **Interfaces** - the resolver method can return any type or Object, the engine will validate the actual returned object at runtime.
 * **Unions** - the method should return an instance of the declared union API type, with actual object assigned to its _Value_ property. 
 * **Object types** - the resolver should return the entity type (application data type) 
-* **Lists** - the resolver must return either _List<T>_ or an array of basic type. As for the element type, all previous rules apply.
+* **Lists** - the resolver must return either _List\<T\>_ or an array **T\[ \]** of element type. As for the element type, all previous rules apply. For higher rank arrays, return array of arrays: **T\[ \] \[ \] \[ \]** .
 
 ### Async resolver methods
 You can define asynchronous resolver methods: 
