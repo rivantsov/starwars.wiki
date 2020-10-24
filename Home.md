@@ -1,7 +1,7 @@
 **(under construction)**
 
-## Star Wars Sample API - Step-by-step guide to NGraphQL
-  *A step-by-step guide to building a GraphQL API in .NET with [NGraphQL](https://github.com/rivantsov/ngraphql)*
+## Star Wars Sample API - a guide to NGraphQL
+  *A developer's guide to building a GraphQL API in .NET with [NGraphQL](https://github.com/rivantsov/ngraphql)*
   
 ### Welcome to GraphQL on .NET
 Welcome to the exciting world of GraphQL! In this guide we will be building a GraphQL API for a simple Star Wars application. Star Wars theme is widely used as a reference sample in guides and documentation. Most GraphQL implementations provide a sample Star Wars API. So does _NGraphQL_.
@@ -398,7 +398,7 @@ input ReviewInput {
 
 #### Interface types
 
-GraphQL defines the concept of an interface type, which is very similar to interfaces in c# and other languages. We would like to define the _Character_ interface, which will declare some common data between _Human_ and _Droid_ types. We do not have this interface in our application, but we can declare it in our API: 
+GraphQL defines the concept of an interface type, which is very similar to interfaces in c# and other languages. We need to define the _Character_ interface, which will declare some common fields between _Human_ and _Droid_ types. We do not have this interface in our application (we have base class _Character_ instead); but we can add it in our API: 
 
 ```c#
   /// <summary>A character from the Star Wars universe </summary>
@@ -492,16 +492,99 @@ For the GraphQL top-level _Schema_ type we do not need to define anything c# - i
 ### Resolvers
 The resolver classes define the methods that implement the API logic for non-trivial GraphQL fields and mutations. All mutation, query operations and query fields with parameters must have resolver methods behind them. 
 
-> **Not all fields need resolvers** - simple fields can be mapped directly to the properties of the corresponding entities (application types). We will see how this mapping is defined in the next section when we discuss API modules. In this case the engine copies (transfers, with necessary conversions) the value from the application object to the output stream. 
+> **Not all fields need resolvers** - simple fields can be mapped directly to the properties of the corresponding entities (application types).  In this case the engine simply copies with necessary conversions the value from the application entity to the output stream, and it happens automatically. We will see how the object/entity mapping is configured in the next section, when we discuss API modules.
  
-You can define and register **multiple resolver classes**. The resolver class instances are created per-request and their lifetime is limited to a single request. Resolver instances are never shared between requests. The execution engine might create more than one instance of the same resolver class when necessary - this happens when we execute a query with multiple operations. Following the GraphQL rules, the top-level query operations are executed in parallel, all at once. To provide proper isolation (and thread safety), the engine creates multiple instances of the resolver classes, even if it is the same class.
+You can define and register **multiple resolver classes**. Feel free to split the API logic between multiple classes.
+
+The resolver class instances are **created on a per-request basis** and their lifetime is limited to a single request. Resolver instances are never shared between requests. The execution engine might create more than one instance of the same resolver class when necessary - this happens when we execute a query with multiple operations. Following the GraphQL rules, the top-level query operations are executed in parallel, all at once. To provide the proper isolation and thread safety the engine creates an separate instance of a resolver class, even if it is the same class.
 
 However, the **resolver instance might be reused**, when the engine executes the methods within one query operation. Another case is mutation - mutation operations are executed sequentially, so if the resolver methods reside in the same class, the same instance will be reused. 
 
 The resolver class has just one restriction - it must have a **default parameterless constructor**. The engine uses it to create an instance. Other than that, it is regular c# class, with methods which are resolvers for fields/operations in the API model. 
 
-You can implement the **initialization/completion logic** if you implement the _IResolverClass_ interface. Its _BeginRequest(IRequestContext)_ method is called right after the instance is created. The context parameter provides access to the request and to the global application instance (our StarWars application).   
+You can implement the **initialization/completion logic** if you implement the _IResolverClass_ interface. Its _BeginRequest(IRequestContext)_ method is called right after the instance is created. The context parameter provides access to the request and to the global application instance (our StarWars application): 
 
+```c#
+  public class StarWarsResolvers : IResolverClass {
+    StarWarsApp _app;
+
+    // Begin/end request method
+    public void BeginRequest(IRequestContext request) {
+      // Get app instance
+      var swApi = (StarWarsApi)request.Server.Api;
+      _app = swApi.App;
+    }
+
+    public void EndRequest(IRequestContext request) {
+    }
+    
+    // .... 
+  }  
+```
+
+We define the \_app field to hold the references to our _StarWarsApp_ - our application; we need it to access the actual data from the resolver methods. The way we retrieve the reference will become clear later, when we come to define the StartWarsApi class (this is the entire API definition object). 
+
+Now let's turn to the resolver methods themselves. Let's look at _GetStarships_ resolver that resolves the top-level query operation _Starships_:  
+```c#
+    public IList<Starship> GetStarships(IFieldContext fieldContext) {
+      return _app.GetStarships();
+    }
+```
+The first thing to notice is the _fieldContext_ parameter. This is a required first parameter for all resolvers; it provides access to the entire context of the call - field (the GraphQL field that is being resolved), and the request context through its properties. You can even reach the current _HttpContext_ if you are running in ASP.NET-core server. 
+The next strange thing is the return type - it is the _Starship_ type, application type, not the API *Starship_* object type that we defined for the API. Let's look again at the field definition in the _IStarWarsQuery_ type:  
+
+```c#
+    [Resolver("GetStarships")]
+    IList<Starship_> Starships { get; }
+```
+
+The field type in _Query_ type is the list of API type *Starship_*, but the resolver returns the application's entity type, not API type. Here is why. The resolvers manipulate and return application entities, directly, and _NGraphQL_ engine handles the 'conversion' automatically. Actually, there is no conversion - we do not create the *Starship_* API type instance. Remember we mentioned before that c# classes we use to define GraphQL object types are never instantiated? Because the response does not hold the entire object; rather it contains a subset of fields, as key-value pairs, according to the Selection subset of the result in the incoming query: 
+
+```graphql
+  query {
+    starships { id name }
+  }
+```
+This is a sample query against the starships field - it requests id's and names of all starships. It does not return list of starships, but rather a list of sets, each containing key-value pairs for 'name' and 'id'. So the _NGraphQL_ engine takes care of this process of picking up needed values from the source entity *starship* and packing them into key-value pairs in the output JSON stream. 
+
+This is a very important aspect, so let's repeat it again: 
+
+> **Resolver methods return application entities, NOT API class instances. The engine takes care of the mapping.**
+
+But what happens if the returned field value (like name) is not a trivial type, but an entity itself? Then it should have its own selection list, and the engine will take care of it. 
+
+Now let's look at the resolver for the field defined on an object type. Here is the GraphQL field _length_ in _Starship_ object type: 
+
+```graphql
+  length (unit: LengthUnit! = METER): Float
+```
+The backing c# member is the following method in the *Starship_* c# API class:  
+
+```c#
+    [GraphQLName("length")]
+    public float? GetLength(LengthUnit unit = LengthUnit.Meter) { return default; }
+```
+It references the resolver method: 
+
+```c#
+  public float? GetLength(IFieldContext fieldContext, Starship starship, LengthUnit unit) {
+    if (starship.Length == null)
+      return null;
+    else if (unit == LengthUnit.Meter)
+      return starship.Length;
+    else 
+      return starship.Length * 3.28f; // feet
+  }
+```
+The method implementation is trivial, but let's discuss it's signature. The first parameter is _fieldContext_ - as we already stated, this is a required first parameter for any resolver. The second parameter *starship* is the parent object - the instance of the ship who's length we are inquiring. The engine provides this object when it calls the resolver. This parameter is required: 
+
+ > __For object type field resolvers, the second parameter MUST be of parent entity type__.
+
+Notice again, the parent type is not the API class with underscore-ending name - rather, it is the application-defined entity *Starship*.  
+ 
+
+
+ 
 
 ### API Module - Registration and Mappings
 
