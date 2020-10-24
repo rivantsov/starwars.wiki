@@ -524,11 +524,12 @@ Here is an example of a resolver method signature:
       // ...
     }
 ```
-Notice that the parent type _Human* is not the API class with underscore-ending name *Human_* - rather, it is the application-defined entity *Human*.  
+Notice that the parent type *Human* is not the API class with underscore-ending name *Human\_* - rather, it is the application-defined entity *Human*.  
 
 
 ### Return values of resolver methods
 (to be completed)
+
 This is a very important aspect, so let's repeat it again: 
 
 > **Resolver methods return application entities, NOT API class instances. The engine takes care of the mapping.**
@@ -544,7 +545,7 @@ You can define asynchronous resolver methods:
     }
 ```
 
-With an async resolver method, the entire call stack becomes async - because the _NGraphQL_ engine is async when it comes to execution of queries. 
+With an async resolver method, the entire call stack becomes async - because the _NGraphQL_ execution engine is fully async. 
 
 ### API Module - Types Registration and Mappings
 
