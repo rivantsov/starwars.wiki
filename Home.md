@@ -510,7 +510,9 @@ Here are some basic rules about resolver classes:
 
 * The execution engine might create **more than one instance of the same resolver class** when necessary - this happens when we execute a query with multiple operations. Following the GraphQL rules, the top-level query operations are executed in parallel, all at once. To provide the proper isolation and thread safety the engine creates an separate instance of a resolver class, even if it is the same class.
 
-* You can implement the **initialization/completion logic** for a resolver class if it implements the _IResolverClass_ interface. Its _BeginRequest(IRequestContext)_ method is called right after the instance is created. The context parameter provides access to the request and to the global application instance (our StarWars application): 
+* You can implement the **initialization/completion logic** for a resolver class if it implements the _IResolverClass_ interface. Its _BeginRequest(IRequestContext)_ method is called right after the instance is created. The context parameter provides access to the request and to the global application instance
+
+* One important observation. The resolver methods serve as a bridge between the GraphQL API layer and applicaton layer. When it comes to types used in parameters and return values, they operate almost exclusively in the application layer domain. **Complex, non-primitive object types and enums used in resolver methods are application types.**. So it is *Starhip*, not *Starship\_*. With few exceptions - input types and union types. The necessary conversions are done by the _NGraphQL_ engine.
 
 ### Resolver Methods Parameters
 The resolver parameters must follow these rules: 
@@ -526,13 +528,7 @@ Here is an example of a resolver method signature:
 ```
 Notice that the parent type *Human* is not the API class with underscore-ending name *Human\_* - rather, it is the application-defined entity *Human*.  
 
-
 ### Return values of resolver methods
-(to be completed)
-
-This is a very important aspect, so let's repeat it again: 
-
-> **Resolver methods return application entities, NOT API class instances. The engine takes care of the mapping.**
 
 
 ### Async resolver methods
