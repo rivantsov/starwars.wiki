@@ -332,7 +332,7 @@ Their only role is to describe the GraphQL type, outline its 'shape'. Your code 
 
 So if these classes are never instantiated, we could make them abstract, right? There is one limiting case preventing us from declaring the class abstract. Later, we will need to define the mapping of this type to the application's _Starship_ type. These mappings use LINQ expressions with a _new_ operator, and this would cause compiler error if the class is abstract. So we have to use non-abstract classes, and use return-default bodies in all methods; these bodies will never be actually executed. 
 
-Let's go back to the _GetLength_ method. If it has no real body, how is it invoked then? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name - there is a resolver method _GetLength_ in one of the resolver classes. You can specify the method name explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends field/method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) for an example. 
+Let's go back to the _GetLength_ method. If it has no real body, how is it invoked then? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name - there is a resolver method _GetLength_ in one of the resolver classes. You can specify the method name explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends field/method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) as an example. 
 
 ### List types
 GraphQL specification defines lists as a separate type kind. The API may have lists of anything - scalars or other types. To define a list-type field (or argument/parameter) in c# mirror class, you just use an array or _IList<>_ of the desired type - it will be matched to a List GraphQL type.
@@ -529,7 +529,13 @@ Here is an example of a resolver method signature:
 Notice that the parent type *Human* is not the API class with underscore-ending name *Human\_* - rather, it is the application-defined entity *Human*.  
 
 ### Return values of resolver methods
-
+Here are the basic rules for return types of the resolvers, grouped by GraphQL field type kind:
+* **Primitive types (Scalars)** - return CLR values as-is, the engine will make necessary conversions if necessary.
+* **Enums** - Enum values in the output JSON stream are represented as string literals. The resolver should return the enum value, and the engine will convert it automatically. Enum arrays for \[Flags\] c# enums are mapped to Enum lists - the resolver should return the enum value (with multiple flags set), and the engine will convert it to array.
+* **Interfaces** - the resolver method can return any type or Object, the engine will validate the actual returned object at runtime.
+* **Unions** - the method should return an instance of the declared union API type, with actual object assigned to its _Value_ property. 
+* **Object types** - the resolver should return the entity type (application data type) 
+* **Lists** - the resolver must return either _List<T>_ or an array of basic type. As for the element type, all previous rules apply.
 
 ### Async resolver methods
 You can define asynchronous resolver methods: 
