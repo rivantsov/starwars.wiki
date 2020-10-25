@@ -312,7 +312,7 @@ These are the main data container types, they are used to return complex data in
 
 First thing to notice - we see a lot of Xml comments - these will appear as descriptions in the GraphQL schema document. 
 
-> Make sure you __enable generation of XML documentation file in project properties__ if you want _NGraphQL_ to find Xml comments and copy them into GraphQL descriptions. 
+> Make sure you **enable generation of XML documentation file in project properties** if you want _NGraphQL_ to find Xml comments and copy them into GraphQL descriptions. 
 
 The class is decorated with the \[ObjectType\] attribute - this is to distinguish it from input type classes discussed later. The class name ends with underscore (_) character - to avoid collision with the _Starship_ class defined in the application. This character will be automatically stripped by _NGraphQL_ engine. You can use the same name, this class is in a different namespace than application's _Starship_ class, but we prefer and recommend this approach with extra underscore for GraphQL types, to avoid occasional name collisions and confusion. We follow this convention for all types in our API.
 
@@ -335,6 +335,8 @@ Their only role is to describe the GraphQL type, outline its 'shape'. Your code 
 So if these classes are never instantiated, we could make them abstract, right? There is one limiting case preventing us from declaring the class abstract. Later, we will need to define the mapping of this type to the application's _Starship_ type. These mappings use LINQ expressions with a _new_ operator, and this would cause compiler error if the class is abstract. So we have to use non-abstract classes, and use return-default bodies in all methods; these bodies will never be actually executed. 
 
 Let's go back to the _GetLength_ method. If it has no real body, how is it invoked then? The actual executed method is the resolver that we will discuss later. _NGraphQL_ engine will find a resolver method with the same name and will use it at runtime as actual implementation. Here we rely on default match by name - there is a resolver method _GetLength_ in one of the resolver classes. You can specify the method name explicitly using the \[Resolver(methodName)\] attribute. See the [Human.Friends field/method](https://github.com/rivantsov/starwars/blob/master/StarWars.Api/Types/Human_.cs) as an example. 
+
+> Note: **You CAN register an application-defined type directly as GraphQL type**, without defining a GraphQL class for it - if this type has only properties, no methods. In this case you map it to itself in the API Module constructor, after registering it. 
 
 ### List types
 GraphQL specification defines lists as a separate type kind. The API may have lists of anything - scalars or other types. To define a list-type field (or argument/parameter) in c# mirror class, you just use an array or _IList<>_ of the desired type - it will be matched to a List GraphQL type.
@@ -611,11 +613,45 @@ The final GraphQL API definition is represented by an API class - a subclass of 
 ```
 We pass an instance of the app to the constructor and save it in the public field. Resolvers can reach this field - the engine provides them with the _StarWarsApi_ instance through context objects; the resolvers use the app object to access the actual data. The GraphQL API definition is completed, we are ready to start the server. 
 
-### GraphQL Server
+Creating the API class completes the process of defining the GraphQL API. We now can use it in applications - to create the server instance and start serving the queries. 
 
+### Starting GraphQL Server
+Now having the Star Wars API defined, we can use it to create a server and start serving GraphQL queries:
 
+```c#
+  // at startup
+  var app = new StarWarsApp();
+  var api = new StarWarsApi(app);
+  _server = new GraphQLServer(api); //save it in global singleton
+  _server.Initialize();
+```
+To execute a query: 
+```c#
+  var req = new GraphQLRequest() { Query = "query { starships {name}}" };
+  resp = await _server.ExecuteAsync(req);
+  var data = resp.Data; // this is a name/value dictionary
+  // don't forget to check resp.Errors
+```
+Note that this server is not the HTTP/Json enabled server. Its request and response are .NET objects, not JSON or Http request data. To server over HTTP, we need to instantiate the GraphQL HTTP server. But this server we created is enough to run unit tests against it. 
 
-### GraphQL Http Server
+### Starting GraphQL Http Server
+_NGraphQL_ provides a set of classes and support utilities for starting a Web-enabled GraphQL server on ASP.NET Core framework. The application need to reference the second nuget package _NGraphQL.Http_. Once the package is installed, the initialization and integration with ASP.NETCore infrastructure is straightforward: 
+
+```c#
+  // at startup
+  var app = new StarWarsApp();
+  var api = new StarWarsApi(app);
+  var server = new GraphQLServer(api); 
+  server.Initialize();
+  Program.StarWarsHttpServer = new GraphQLHttpServer(server); //global singleton
+```
+and in startup class, Configure method: 
+```c#
+  public void Configure(IApplicationBuilder app) {
+    app.UseGraphQLServer(Program.StarWarsHttpServer);
+  }
+```
+In our Star Wars example we implement HTTP server as a simple console app. We will be running it as a backend server for the Graphiql UI client, that we will use to run sample queries interactively. There is one issue that we need to take care of. Graphiql UI is a web page that lives in a browser. The browser enforces cross-origin rules, so we need to add CORS allow-all policy to our API endpoint. This extra CORS code is quite simple, we use standard AspNetCore CORS package, so we will not go into details here.   
 
 ### Playing with Graphiql UI 
 
