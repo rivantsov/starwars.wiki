@@ -668,7 +668,7 @@ query {
 ```
 You should see the response, with a list of starships: 
 
-![Starships query](graphiql.png)
+![Starships query](graphiql1.png)
 
 
 
