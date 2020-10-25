@@ -575,7 +575,7 @@ We will create a single _StarWarsApiModule_, with all of the API definitions and
 
       // map app entity types to GraphQL Api types
       MapEntity<Human>().To<Human_>(h => new Human_() {
-        Mass = h.MassKg, // we use custom mapping expression here, others with matching names are mapped automatically
+        Mass = h.MassKg, 
       });
       MapEntity<Droid>().To<Droid_>();
       MapEntity<Starship>().To<Starship_>();
@@ -653,7 +653,24 @@ and in startup class, Configure method:
 ```
 In our Star Wars example we implement HTTP server as a simple console app. We will be running it as a backend server for the Graphiql UI client, that we will use to run sample queries interactively. There is one issue that we need to take care of. Graphiql UI is a web page that lives in a browser. The browser enforces cross-origin rules, so we need to add CORS allow-all policy to our API endpoint. This extra CORS code is quite simple, we use standard AspNetCore CORS package, so we will not go into details here.   
 
-### Playing with Graphiql UI 
+### Using Graphiql for interactive testing 
+[Graphiql](https://www.gatsbyjs.com/docs/running-queries-with-graphiql/) is HTML/Js application that runs in browser and provides interactive UI for running GraphQL queries against the GraphQL server. What is cool is that it is just an HTML file - no any installation required. 
+
+The Star Wars Sample includes the grapiql.html. It is already configured to target the local GraphQL HTTP server. We need to start the server before we open graphiql.html page. 
+
+In Visual Studio, set the project _StarWars.HttpServer_ as startup and then run it. You will see console window appear with a few messages, saying that GraphQL server is running on local endpoint.
+Next, locate the _graphiql.html_ file in file system and open it in browser (Chrome recommended). You will see the Graphiql UI page. Paste the following query and execute it: 
+
+```graphql
+query {
+  starships{name, length}
+}
+```
+You should see the response, with a list of starships: 
+
+![Starships query](graphiql.png)
+
+
 
 ### Introspection
 
