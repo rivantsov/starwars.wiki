@@ -1,1 +1,1 @@
-[Star Wars Sample Developer Guide](StarWarsGuide.md)
+[Star Wars Sample Developer Guide](StarWarsGuide)
