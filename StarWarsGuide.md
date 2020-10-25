@@ -666,13 +666,26 @@ query {
   starships{name, length}
 }
 ```
-You should see the response, with a list of starships: 
+You should see the response with a list of starships: 
 
 ![Starships query](graphiql1.png)
 
-
+Play with the tool, run the sample queries involving starships, characters. Try search function. There are a few sample queries you can run in file SampleQueries.txt.  
 
 ### Introspection
+_NGraphQL_ engine fully supports Introspection facility described by the specification. Try the following query in Qraphiql: 
+
+```graphql
+query introspectionQueries {\
+  __type(name: "Droid") { 
+  	fields {
+      name
+      type { displayName }
+    }
+  }
+}
+```
+You will see the list of fields of the _Droid_ type. Notice the _displayName_ in the output - this is an extension of the standard in _NGraphQL_. The official implementation makes it quite tricky to fully unfold the type definition - the type is in fact a nested list. The _displayName_ field provides a standard type specification printout, like *\[int!\]!*, without need to unfold the entire tree (but you still can do if you want).
 
 ### Parallel Execution
 
