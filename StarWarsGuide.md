@@ -67,8 +67,6 @@ This is a c# 'flags' enum, a concrete value may have multiple values/flags set. 
 The multi-valued enums in GraphQL are represented as arrays of values (names or quoted strings in Json). We will show how _NGraphQL_ handles the conversion automatically between c# enums and their GraphQL representations in input/output streams.  
 Other than that remark, there is nothing unusual in our application model definition - just regular data classes. We will call them _Entities_ - the data objects of the application to distinguish from types that will be used to define the GraphQL API.
 
-We intentionally do not match exactly the application model to the model of the GraphQL API that we try to build - and API models of other implementations - just to show that they do not need to match exactly, as it is the case with real world APIs. For example, Character is a class, not interface like in other GraphQL sample APIs; we will define Character in our GraphQL API. 
-
 We define the _StarWarsApp_ class that represents the application. It holds the collections of objects (Characters, Sharships, Reviews) that contain the actual data. It also defines methods that define the programming API. We create the sample data when we create the instance of the _StarWarsApp_ class. 
 
 Finally, we place all these types into a separate _StarWars_ project - this is our core application. Note that this app does not reference _NGraphQL_ library - it is the app, no GraphQL stuff yet; this will be added in a separate API project.  
