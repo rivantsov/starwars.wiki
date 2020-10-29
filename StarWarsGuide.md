@@ -15,7 +15,7 @@ Use the following links to check on specific features of GraphQL protocol:
 
 [Learn GraphQL](https://graphql.org/learn/)
 
-## Step 0 - the application
+## Before the API - the application
 Before we start with GraphQL API, we need to have an application. That's not a problem in real world cases, as application usually already exists and is doing someting useful - and the task is build an API that exposes it to the users and external API clients. NGraphQL is an app-first library - you build an API on top of the existing app. 
 
 So we need an app - a set of classes that describe the data model, the Star Wars world, repositories (or equivalent) holding the data etc. From the existing sample implementations out there we can derive the following applicaiton model. There are Episodes (movies), Starships, Humans and Droids (with common interface Character); there are also episode reviews, with star ratings and comments. Humans have friends (characters - droids or humans), and also associated starships that they piloted. 
@@ -46,15 +46,10 @@ We also define another enum _Emojis_ that we add to 'standard' Star Wars schema,
   [Flags]
   public enum Emojis {
     None = 0, 
-
     Like = 1, 
-
     Dislike = 1 << 1,
-
     Smile = 1 << 2, 
-
     Excited = 1 << 3,
-
     Bored = 1 << 4,
   }
 ```
@@ -78,7 +73,7 @@ We define the _StarWarsApp_ class that represents the application. It holds the 
 
 Finally, we place all these types into a separate _StarWars_ project - this is our core application. Note that this app does not reference _NGraphQL_ library - it is the app, no GraphQL stuff yet; this will be added in a separate API project.  
 
-## StarWars API - what we try to build
+## StarWars API Schema document - what we are building
 Before we actually start building the API, we would like to show what the end result looks like - this will make it easier to follow the steps. Here is the schema document for the Star Wars GraphQL API that we are building. 
 
 ```graphql
@@ -159,7 +154,6 @@ input ReviewInput {
 }
 
 union SearchResult = Human | Droid | Starship
-
 
 "A humanoid creature from the Star Wars universe"
 type Human implements Character {
@@ -304,7 +298,6 @@ We define GraphQL types as c# classes with similar names and properties:
 First thing to notice - we see a lot of Xml comments - these will appear as descriptions in the GraphQL schema document. 
 
 > Make sure you **enable generation of XML documentation file in project properties** if you want _NGraphQL_ to find Xml comments and copy them into GraphQL descriptions. 
-
 
 ### List types
 GraphQL specification defines lists as a separate type kind. The API may have lists of anything - scalars or other types. To define a list-type field (or argument/parameter) in c# mirror class, you just use an array or _IList<>_ of the desired type - it will be matched to a List GraphQL type.
@@ -568,5 +561,36 @@ query  {
 }
 ```
 You will see the list of fields of the _Droid_ type. Notice the _displayName_ in the output - this is an extension of the standard in _NGraphQL_. The official implementation makes it quite tricky to fully unfold the type definition - the type is in fact a nested list. The _displayName_ field provides a standard type specification printout, like *\[int!\]!*, without need to unfold the entire tree (but you still can do if you want).
+
+## Batching (Data Loader replacement)
+There is one crucially important feature of NGraphQL, a solution for what is known as (N+1) problem. 
+Let's look at an example. Imagine the server receives the following query: 
+
+```graphql
+qyery {
+  characters (episode: JEDI) { 
+    name
+    ... on Human { 
+      starships { name }
+    }    
+  }
+}
+```
+The _starships_ field is implemented with a resolver method, and it appears this method will be called N times, once for each human in the output list. If the data store is a database, this will result in N calls to the database. We will have N+1 database calls - one for characters plus N for starships (hence the name - 'N+1' problme). This is exremely wasteful and unacceptable in real world applications.  
+
+Most GraphQL implementations use the Data Loader pattern. An extra layer (Data Loader) is injected between GraphQL logic and the adata store. This layer 'suspends' all calls for data until the very end, and executes all at once, in a batch. The implementation is quite tricky and not so easy to use in real world apps.   
+
+NGrapQL solves it differently. On the very first call the resolver would ignore the parent parameter (Human), and instead retrieve the entire list of parents for which is will be called. Then it executes the batch call to the data store for all parents, and posts the resulting value(s) for all parents back into the runtime: 
+
+```c#
+    public IList<Starship> GetStarshipsBatched(IFieldContext fieldContext, Human human) {
+      var allParents = fieldContext.GetAllParentEntities<Human>();
+      var shipsByHuman = allParents.ToDictionary(h => h, h => h.Starships); //  _app.GetFriendLists(allParents);
+      fieldContext.SetBatchedResults<Human, IList<Starship>>(shipsByHuman);
+      return null; // the engine will use batch results dict to lookup the value
+    }
+```
+
+Once the resolver call completes, the engine will not call it anymore - it already has results for all Humans. So we end up with a single call to the resolver and a single call to the datastore.   
 
 
