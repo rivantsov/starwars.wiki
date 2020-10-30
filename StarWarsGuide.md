@@ -519,10 +519,35 @@ _NGraphQL_ provides a set of classes and support utilities for starting a Web-en
 and in startup class, Configure method: 
 ```c#
   public void Configure(IApplicationBuilder app) {
+      // We setup CORS allow-all policy to allow Graphicl page to reach the service
+      services.AddCors(options =>
+      {
+        options.AddPolicy(name: "AllowAll", builder => { 
+          builder.WithOrigins("*"); builder.WithHeaders("*");
+        });
+      });
     app.UseGraphQLServer(Program.StarWarsHttpServer);
   }
 ```
-In our Star Wars example we implement HTTP server as a simple console app. We will be running it as a backend server for the Graphiql UI client, that we will use to run sample queries interactively. There is one issue that we need to take care of. Graphiql UI is a web page that lives in a browser. The browser enforces cross-origin rules, so we need to add CORS allow-all policy to our API endpoint. This extra CORS code is quite simple, we use standard AspNetCore CORS package, so we will not go into details here.   
+Notice 'allow-all' CORS policy setup - this is necessary for access from Graphiql page. 
+
+In our Star Wars example we implement HTTP server as a simple console app; we start the self-hosted service:  
+```c#
+    public static string ServiceUrl = "http://127.0.0.1:60000";
+
+    private static void StartWebHost() {
+      var hostBuilder = WebHost.CreateDefaultBuilder()
+          .ConfigureAppConfiguration((context, config) => { })
+          .UseStartup<Startup>()
+          .UseUrls(ServiceUrl)
+          ;
+      _webHost = hostBuilder.Build();
+      Task.Run(() => _webHost.Run());
+      Debug.WriteLine("The service is running on URL: " + ServiceUrl);
+    }
+```
+Our service creates 2 endpoints at the local host address: POST and GET, according to [recommendations here](https://graphql.org/learn/serving-over-http/). 
+We will be running the console app as a backend server for the Graphiql UI client, that we will use to run sample queries interactively.    
 
 ### Using Graphiql for interactive testing 
 [Graphiql](https://www.gatsbyjs.com/docs/running-queries-with-graphiql/) is HTML/Js application that runs in browser and provides interactive UI for running GraphQL queries against the GraphQL server. What is cool is that it is just an HTML file - no any installation required. 
