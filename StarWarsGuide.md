@@ -290,13 +290,14 @@ We define GraphQL types as c# classes with similar names and properties:
     [Null] public float[][] Coordinates;
   }
 ```
+Notice the underscore at the end of class name: *Starship\_*. We use it to distinguish the class from the underlying _Starship_ class in our application. We could use the same name, the API class is in different namespace, but this can become messy. So we recommend this convention - add underscore at the end of API class names. The _NGraphQL_ engine cutsoff this prefix automatically when generating the GraphQL schema. 
 
-First thing to notice - we see a lot of Xml comments - these will appear as descriptions in the GraphQL schema document. 
+We see a lot of Xml comments - these will appear as descriptions in the GraphQL schema document. 
 
 > Make sure you **enable generation of XML documentation file in project properties** if you want _NGraphQL_ to find Xml comments and copy them into GraphQL descriptions. 
 
 ### List types
-GraphQL specification defines lists as a separate type kind. The API may have lists of anything - scalars or other types. To define a list-type field (or argument/parameter) in c# mirror class, you just use an array or _IList<>_ of the desired type - it will be matched to a List GraphQL type.
+GraphQL specification defines lists as a separate type kind. To define a list-type field (or argument/parameter) in c# mirror class, you just use an array or _IList<>_ of the desired type - it will be matched to a List GraphQL type.
 So c# member declaration 
 
 ```c#
@@ -422,7 +423,7 @@ Here is an example of a resolver method signature:
 
 The first resolver parameter should be _IFieldContext_. For resolvers on fields defined on object types the second parameter must match the parent type - its type must be the entity type mapped to the object type returned by the field. The rest of the parameters must match the arguments of the field. Resolver methods can be sync or async.
 
-Notice that the parent type *Human* is not the API class with underscore-ending name *Human\_* - rather, it is the application-defined entity *Human*.   
+Notice that the parent type *Human* is not the API class with underscore-ending name *Human\_* - rather, it is the application-defined entity *Human*. This is a general rule to remember - resolver methods operate in application type space - they accept application types as parameters and return these types as return values - not the API-defined types. The conversion back and forth is handled by the _NGraphQL_ engine.     
 
 ### API Module - Types Registration and Mappings
 _NGraphQL_ uses two-level modular API structure. The API is composed of multiple modules, each defining API elements for a separate applicaton area. This simplifies construction of large APIs. Other GraphQL implementation use somewhat similar technique called 'schema stitching'. 
@@ -465,8 +466,7 @@ The _MapEntity_ method maps the application entity *(Droid)* to the API class *(
 In some cases mapping by name does not work, like with Mass/MassKg properties. In this case we provide mapping expressions to be used for the output property.
 
 Overall, the mappings work together with resolvers - each field in the output Object type must have either mapping (default or with expression) or a resolver method. Otherwise the engine will indicate an error at initialization.  
-  
-
+ 
 ### API Definition - StarWarsApi class
 The final GraphQL API definition is represented by an API class - a subclass of the _GraphQLApi_. The main role of this class is to register all API modules that compose the API: 
  
@@ -579,17 +579,16 @@ Most GraphQL implementations use the Data Loader pattern. An extra layer (Data L
 NGrapQL solves it differently. On the very first call the resolver would ignore the parent parameter (Human), and instead retrieve the entire list of parents for which is will be called. Then it executes the batch call to the data store for all parents, and posts the resulting value(s) for all parents back into the runtime: 
 
 ```c#
-    public IList<Starship> GetStarshipsBatched(IFieldContext fieldContext, Human human) {
-      var allParents = fieldContext.GetAllParentEntities<Human>();
-      var shipsByHuman = allParents.ToDictionary(h => h, h => h.Starships); //  _app.GetFriendLists(allParents);
-      fieldContext.SetBatchedResults<Human, IList<Starship>>(shipsByHuman);
-      return null; // the engine will use batch results dict to lookup the value
-    }
+  public IList<Starship> GetStarshipsBatched(IFieldContext fieldContext, Human human) {
+    var allParents = fieldContext.GetAllParentEntities<Human>();
+    var shipsByHuman = allParents.ToDictionary(h => h, h => h.Starships); //  _app.GetFriendLists(allParents);
+    fieldContext.SetBatchedResults<Human, IList<Starship>>(shipsByHuman);
+    return null; // the engine will use batch results dict to lookup the value
+  }
 ```
 
 Once the resolver call completes, the engine will not call it anymore - it already has results for all Humans. So we end up with a single call to the resolver and a single call to the datastore.   
 
 ## Schema-first vs Code-first
 Other GraphQL implementations provide so-called schema-first scenario - when you generate (almost) entire API code from the schema document. _NGraphQL_ does not support this - and this is by design. It turns out to construct a GraphQL API on top of the existing application you have to define many c# aspects (types, mappings, settings) that simply cannot be derived from a GraphQL schema. Rather, it is these c# assets that completely define the API schema (and its document). It is more straightforward process to start building these assets and then get the final schema document from the implementation.
-
 
