@@ -428,7 +428,7 @@ Notice that the parent type *Human* is not the API class with underscore-ending 
 ### API Module - Types Registration and Mappings
 _NGraphQL_ uses two-level modular API structure. The API is composed of multiple modules, each defining API elements for a separate applicaton area. This simplifies construction of large APIs. Other GraphQL implementation use somewhat similar technique called 'schema stitching'. 
 
-In fact some of the core _NGraphQL_ functionality is provided by system modules automatically included in the final API. The standard and extended _Scalar_ definitions are provided by the Core module. The introspection functionality is implmented by Introspection module. 
+In fact some of the core _NGraphQL_ functionality is provided by system modules automatically included in the final API. The standard and extended _Scalar_ definitions are provided by the Core module. The introspection functionality is implemented by Introspection module. 
 
 We will create a single _StarWarsApiModule_ with all of the API definitions and resolver classes registered with it. We inherit our module class from the base class _GraphQLApiModule_ and do most of the registration in the consructor:
 
@@ -503,10 +503,10 @@ To execute a query:
   var data = resp.Data; // this is a name/value dictionary
   // don't forget to check resp.Errors
 ```
-Note that this server is not the HTTP/Json enabled server. Its request and response are .NET objects, not JSON or Http request data. To server over HTTP, we need to instantiate the GraphQL HTTP server. But this server we created is enough to run unit tests against it. 
+Note that this server is not the HTTP/Json enabled server. Its request and response are .NET objects, not JSON or Http request data. To serve over HTTP, we need to instantiate the GraphQL HTTP server. But this server we created is enough to run unit tests against it. 
 
 ### Starting GraphQL Http Server
-_NGraphQL_ provides a set of classes and support utilities for starting a Web-enabled GraphQL server on ASP.NET Core framework. The application need to reference the second nuget package _NGraphQL.Http_. Once the package is installed, the initialization and integration with ASP.NETCore infrastructure is straightforward: 
+_NGraphQL_ provides a set of classes and support utilities for starting a Web-enabled GraphQL server on ASP.NET Core framework. We need to add a reference to the package _NGraphQL.Http_. Once the package is installed, the initialization and integration with ASP.NETCore infrastructure is straightforward: 
 
 ```c#
   // at startup
@@ -597,11 +597,11 @@ qyery {
   }
 }
 ```
-The _starships_ field is implemented with a resolver method, and it appears this method will be called N times, once for each human in the output list. If the data store is a database, this will result in N calls to the database. We will have N+1 database calls - one for characters plus N for starships (hence the name - 'N+1' problme). This is exremely wasteful and unacceptable in real world applications.  
+The _starships_ field is implemented with a resolver method, and it appears this method will be called N times, once for each human in the output list. If the data store is a database, this will result in N calls to the database. We will have N+1 database calls - one for characters plus N for starships (hence the name - 'N+1' problem). This is exremely wasteful and unacceptable in real world applications.  
 
-Most GraphQL implementations use the Data Loader pattern. An extra layer (Data Loader) is injected between GraphQL logic and the adata store. This layer 'suspends' all calls for data until the very end, and executes all at once, in a batch. The implementation is quite tricky and not so easy to use in real world apps.   
+Most GraphQL implementations use the Data Loader pattern. An extra layer (Data Loader) is injected between GraphQL logic and the data store. This layer 'suspends' all calls for data until the very end, and executes all at once, in a batch. I think this approach is quite tricky and not so easy to use in the real world apps.   
 
-NGrapQL solves it differently. On the very first call the resolver would ignore the parent parameter (Human), and instead retrieve the entire list of parents for which is will be called. Then it executes the batch call to the data store for all parents, and posts the resulting value(s) for all parents back into the runtime: 
+NGrapQL solves it differently. It relies on direct implementation of batching logic in resolvers, and it provides all necessary information for the batched operation. On the very first call the resolver would ignore the parent parameter (Human), and instead retrieve the entire list of parents (humans) for which is will be called. Then it executes the batch call to the data store for all parents, and posts the resulting value(s) for all parents back into the runtime: 
 
 ```c#
   public IList<Starship> GetStarshipsBatched(IFieldContext fieldContext, Human human) {
@@ -612,8 +612,8 @@ NGrapQL solves it differently. On the very first call the resolver would ignore 
   }
 ```
 
-Once the resolver call completes, the engine will not call it anymore - it already has results for all Humans. So we end up with a single call to the resolver and a single call to the datastore.   
+Once the resolver call completes, the engine will not call it anymore - it already has the results for all Humans. So we end up with a single call to the resolver and a single call to the datastore.   
 
 ## Schema-first vs Code-first
-Other GraphQL implementations provide so-called schema-first scenario - when you generate (almost) entire API code from the schema document. _NGraphQL_ does not support this - and this is by design. It turns out to construct a GraphQL API on top of the existing application you have to define many c# aspects (types, mappings, settings) that simply cannot be derived from a GraphQL schema. Rather, it is these c# assets that completely define the API schema (and its document). It is more straightforward process to start building these assets and then get the final schema document from the implementation.
+Other GraphQL implementations provide a so-called schema-first scenario - when you generate (almost) entire API code from the schema document. _NGraphQL_ does not support this - and this is by design. It turns out, to construct a GraphQL API on top of the existing application, you have to define many c# aspects (types, mappings, settings) that simply cannot be derived from a GraphQL schema. Rather, it is these c# assets that completely define the API schema (and its document). It is more straightforward process to start building these assets and then get the final schema document from the implementation.
 
