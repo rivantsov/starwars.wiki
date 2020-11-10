@@ -606,9 +606,9 @@ NGrapQL solves it differently. It relies on direct implementation of batching lo
 ```c#
   public IList<Starship> GetStarshipsBatched(IFieldContext fieldContext, Human human) {
     var allParents = fieldContext.GetAllParentEntities<Human>();
-    var shipsByHuman = allParents.ToDictionary(h => h, h => h.Starships); //  _app.GetFriendLists(allParents);
+    var shipsByHuman = allParents.ToDictionary(h => h, h => h.Starships); 
     fieldContext.SetBatchedResults<Human, IList<Starship>>(shipsByHuman);
-    return null; // the engine will use batch results dict to lookup the value
+    return null; // the engine will use batch results to lookup the value for this human
   }
 ```
 
