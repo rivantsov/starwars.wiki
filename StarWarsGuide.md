@@ -599,7 +599,7 @@ qyery {
 ```
 The _starships_ field is implemented with a resolver method, and it appears this method will be called N times, once for each human in the output list. If the data store is a database, this will result in (N + 1) roundtrips to the database server - one for the characters list plus N for starships, hence the name - 'N+1' problem. This is exremely wasteful and unacceptable in real-world applications.  
 
-Most GraphQL implementations use the Data Loader pattern. An extra layer (Data Loader) is injected between GraphQL logic and the data store. This layer 'suspends' all calls for data until the very end, and executes all at once, in a batch. I think this approach is quite tricky and not so easy to use in the real world apps.   
+Most GraphQL implementations use the Data Loader pattern. An extra layer (Data Loader) is injected between the GraphQL API code and the data store. This layer 'suspends' all calls for data until the very end, and executes all at once, in a batch. I think this approach is quite tricky and not so easy to use in the real world apps.   
 
 NGrapQL solves it differently. It relies on direct implementation of batching logic in resolvers, and it provides all necessary information for the batched operation. On the very first call the resolver would ignore the parent parameter (Human), and instead retrieve the entire list of parents (humans) for which is will be called. Then it executes the batch call to the data store for all parents, and posts the resulting value(s) for all parents back into the runtime: 
 
