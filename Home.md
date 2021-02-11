@@ -1,1 +1,1 @@
-(under construction)
+See a [Quick Start Guide](https://github.com/rivantsov/ngraphql/wiki) in the NGraphQL documentation, it uses StarWars as a source of code samples. 
